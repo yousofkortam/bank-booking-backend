@@ -1,0 +1,2 @@
+# Keep Windows line endings (CRLF) in .bat files, also in GitHub downloads
+*.bat -text

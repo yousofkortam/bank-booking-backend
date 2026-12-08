@@ -1,0 +1,80 @@
+### Ready-made requests. Open in VS Code with the "REST Client" extension and click "Send Request".
+### Change the dates below to an upcoming Sunday–Thursday.
+
+@base = http://localhost:3000/api
+@ref = NBE-12345
+
+### ---------- Home screen ----------
+
+### Nearest branch to the user
+GET {{base}}/branches/nearest?lat=30.05&lng=31.24
+
+### Current booking status (upcoming bookings of a phone number)
+GET {{base}}/bookings?phone=01012345678&upcoming=true
+
+
+### ---------- Step 1: choose branch ----------
+
+### Region tabs
+GET {{base}}/regions
+
+### Branches of a region (+ optional search)
+GET {{base}}/branches?region=greater-cairo&search=نصر
+
+### One branch
+GET {{base}}/branches/1
+
+
+### ---------- Step 2: choose service ----------
+
+GET {{base}}/services
+
+
+### ---------- Step 3: choose date & time ----------
+
+### Days row
+GET {{base}}/branches/1/dates?serviceId=customer-service
+
+### Time slots of a day
+GET {{base}}/branches/1/slots?serviceId=customer-service&date=2026-12-14
+
+
+### ---------- Step 4: customer info + confirm ----------
+
+POST {{base}}/bookings
+Content-Type: application/json
+
+{
+  "branchId": 1,
+  "serviceId": "customer-service",
+  "date": "2026-12-14",
+  "time": "10:00",
+  "fullName": "أحمد محمود السعيد",
+  "phone": "010 1234 5678",
+  "nationalId": "29801011234567",
+  "sendSms": true
+}
+
+
+### ---------- Success / my appointments ----------
+
+### Booking details (put the reference you got above in @ref)
+GET {{base}}/bookings/{{ref}}
+
+### QR code image
+GET {{base}}/bookings/{{ref}}/qr
+
+### All bookings of a phone number (history)
+GET {{base}}/bookings?phone=01012345678
+
+### Edit booking (send only what changes)
+PATCH {{base}}/bookings/{{ref}}
+Content-Type: application/json
+
+{
+  "date": "2026-12-15",
+  "time": "11:30"
+}
+
+### Cancel booking
+PATCH {{base}}/bookings/{{ref}}/cancel
