@@ -47,7 +47,8 @@ The raw OpenAPI spec is at `http://localhost:3000/api-docs.json`. You can import
 
 ```
 src/
-├── server.js            # creates the Express app, middlewares, error handling
+├── app.js               # the Express app: middlewares, routes, error handling
+├── server.js            # starts the app on your PC (npm start)
 ├── config.js            # business rules: working days, hours, slot length, capacity
 ├── db.js                # tiny JSON-file "database" for bookings
 ├── schedule.js          # dates & time-slot logic (availability)
@@ -59,8 +60,23 @@ src/
     ├── branches.js      # Step 1 + Step 3 endpoints
     ├── services.js      # Step 2 endpoints
     └── bookings.js      # Step 4, ticket, my appointments, edit, cancel
+api/index.js             # entry point for Vercel
+vercel.json              # Vercel settings
+run-backend.bat          # one-click launcher for Windows
 requests.http            # ready-made example requests
 ```
+
+---
+
+## Deploy online (Vercel, free, no credit card)
+
+1. Sign in to [vercel.com](https://vercel.com) with GitHub.
+2. **Add New → Project** → import this repository → **Deploy** (keep all default settings).
+3. The API is at `https://<project>.vercel.app/api`, Swagger at `https://<project>.vercel.app/api-docs`.
+
+Every `git push` redeploys automatically.
+
+> On Vercel, bookings are kept in a temporary folder: they can disappear after some minutes without requests, or after a redeploy. Branches and services always stay. That's fine for a demo.
 
 ---
 

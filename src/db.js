@@ -3,7 +3,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const DB_FILE = path.join(__dirname, '..', 'data', 'bookings.json');
+// On Vercel the project folder is read-only, only /tmp can be written to.
+const DB_FILE = process.env.VERCEL
+  ? '/tmp/bookings.json'
+  : path.join(__dirname, '..', 'data', 'bookings.json');
 
 function load() {
   if (!fs.existsSync(DB_FILE)) return [];
