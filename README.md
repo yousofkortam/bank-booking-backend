@@ -1,5 +1,7 @@
 # Bank Appointment Booking — Backend
 
+🌐 **Live API:** https://bank-booking-backend.vercel.app/api · 📘 **Swagger:** https://bank-booking-backend.vercel.app/api-docs
+
 A simple **Node.js + Express** backend for a bank branch appointment booking app (student project).
 
 A customer picks a **branch**, then a **service**, then a **date and time slot**. They enter their **personal data** and receive a **booking ticket** with a reference number and a **QR code**. They can later **view, edit, or cancel** the booking.
