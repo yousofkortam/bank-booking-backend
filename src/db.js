@@ -75,6 +75,7 @@ function toValues(b) {
 }
 
 const postgres = {
+  type: 'postgres',
   name: 'PostgreSQL database',
 
   // Loading all bookings is fine for a small project like this one.
@@ -124,6 +125,7 @@ function save() {
 }
 
 const jsonFile = {
+  type: 'json-file',
   name: `JSON file (${DB_FILE})`,
 
   async getAll() {

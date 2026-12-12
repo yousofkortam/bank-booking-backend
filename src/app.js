@@ -9,6 +9,7 @@ const express = require('express');
 const cors = require('cors');
 const swaggerUi = require('swagger-ui-express');
 const swaggerDocument = require('./swagger');
+const db = require('./db');
 
 const app = express();
 
@@ -22,7 +23,11 @@ app.use((req, res, next) => {
 });
 
 app.get('/', (req, res) => {
-  res.json({ message: 'Bank Appointment Booking API is running 🚀', docs: '/api-docs' });
+  res.json({
+    message: 'Bank Appointment Booking API is running 🚀',
+    docs: '/api-docs',
+    storage: db.type, // "postgres" or "json-file": handy to check the database is connected
+  });
 });
 
 // Swagger UI: interactive API documentation
