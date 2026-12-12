@@ -3,7 +3,7 @@ const express = require('express');
 const QRCode = require('qrcode');
 const { branches } = require('../data/branches');
 const { services } = require('../data/services');
-const { bookings, save } = require('../db');
+const db = require('../db');
 const schedule = require('../schedule');
 
 const router = express.Router();
@@ -25,7 +25,7 @@ function isValidPhone(phone) {
 }
 
 // Unique reference like "NBE-84920"
-function generateReference() {
+function generateReference(bookings) {
   let ref;
   do {
     ref = 'NBE-' + Math.floor(10000 + Math.random() * 90000);
@@ -62,8 +62,8 @@ function formatBooking(b) {
 }
 
 // Checks every field of a booking. Returns { error } or { data }.
-// ignoreReference is used when editing, so the booking doesn't conflict with itself.
-function validateBooking(input, ignoreReference) {
+// bookings = all existing bookings. ignoreReference is used when editing, so the booking doesn't conflict with itself.
+function validateBooking(input, bookings, ignoreReference) {
   const branchId = Number(input.branchId);
   const { serviceId, date, time } = input;
   const fullName = String(input.fullName || '').trim();
@@ -78,7 +78,7 @@ function validateBooking(input, ignoreReference) {
   if (!isValidPhone(phone)) return { error: 'phone must be a valid Egyptian mobile number, e.g. 01012345678' };
   if (nationalId && !/^\d{14}$/.test(nationalId)) return { error: 'nationalId must be exactly 14 digits' };
 
-  if (!schedule.isSlotAvailable(branchId, serviceId, date, time, ignoreReference)) {
+  if (!schedule.isSlotAvailable(bookings, branchId, serviceId, date, time, ignoreReference)) {
     return { status: 409, error: 'This time slot is not available, please choose another one' };
   }
 
@@ -100,7 +100,7 @@ function sendSms(booking, message) {
   console.log(`📱 SMS to ${booking.phone}: ${message}`);
 }
 
-function findBooking(req, res) {
+function findBooking(bookings, req, res) {
   const booking = bookings.find((b) => b.reference === req.params.reference.toUpperCase());
   if (!booking) res.status(404).json({ error: 'Booking not found' });
   return booking;
@@ -109,19 +109,19 @@ function findBooking(req, res) {
 // ---------- routes ----------
 
 // POST /api/bookings  -> "تأكيد الحجز النهائي" button
-router.post('/bookings', (req, res) => {
-  const { error, status, data } = validateBooking(req.body || {});
+router.post('/bookings', async (req, res) => {
+  const bookings = await db.getAll();
+  const { error, status, data } = validateBooking(req.body || {}, bookings);
   if (error) return res.status(status || 400).json({ error });
 
   const booking = {
-    reference: generateReference(),
+    reference: generateReference(bookings),
     ...data,
     status: 'confirmed',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
-  bookings.push(booking);
-  save();
+  await db.insert(booking);
 
   const result = formatBooking(booking);
   sendSms(booking, `تم تأكيد حجزك رقم ${booking.reference} في ${result.branch.nameAr} يوم ${result.dateLabelAr}`);
@@ -129,13 +129,13 @@ router.post('/bookings', (req, res) => {
 });
 
 // GET /api/bookings?phone=01012345678&upcoming=true  -> "مواعيدي" (my appointments) screen
-router.get('/bookings', (req, res) => {
+router.get('/bookings', async (req, res) => {
   const phone = normalizePhone(req.query.phone);
   if (!isValidPhone(phone)) {
     return res.status(400).json({ error: 'A valid phone query parameter is required' });
   }
 
-  let result = bookings.filter((b) => b.phone === phone);
+  let result = (await db.getAll()).filter((b) => b.phone === phone);
   if (req.query.upcoming === 'true') {
     result = result.filter((b) => b.status === 'confirmed' && isUpcoming(b));
   }
@@ -144,14 +144,14 @@ router.get('/bookings', (req, res) => {
 });
 
 // GET /api/bookings/NBE-84920  -> booking details / success ticket
-router.get('/bookings/:reference', (req, res) => {
-  const booking = findBooking(req, res);
+router.get('/bookings/:reference', async (req, res) => {
+  const booking = findBooking(await db.getAll(), req, res);
   if (booking) res.json(formatBooking(booking));
 });
 
 // GET /api/bookings/NBE-84920/qr  -> QR code PNG image (use it directly in <img src="...">)
 router.get('/bookings/:reference/qr', async (req, res) => {
-  const booking = findBooking(req, res);
+  const booking = findBooking(await db.getAll(), req, res);
   if (!booking) return;
 
   const png = await QRCode.toBuffer(booking.reference, { width: 300, margin: 1 });
@@ -160,17 +160,18 @@ router.get('/bookings/:reference/qr', async (req, res) => {
 
 // PATCH /api/bookings/NBE-84920  -> "تعديل بيانات الحجز أو الموعد"
 // Send only the fields you want to change, e.g. { "date": "2024-10-29", "time": "11:00" }
-router.patch('/bookings/:reference', (req, res) => {
-  const booking = findBooking(req, res);
+router.patch('/bookings/:reference', async (req, res) => {
+  const bookings = await db.getAll();
+  const booking = findBooking(bookings, req, res);
   if (!booking) return;
   if (booking.status !== 'confirmed') return res.status(400).json({ error: 'Cancelled bookings cannot be edited' });
   if (!isUpcoming(booking)) return res.status(400).json({ error: 'Past bookings cannot be edited' });
 
-  const { error, status, data } = validateBooking({ ...booking, ...req.body }, booking.reference);
+  const { error, status, data } = validateBooking({ ...booking, ...req.body }, bookings, booking.reference);
   if (error) return res.status(status || 400).json({ error });
 
   Object.assign(booking, data, { updatedAt: new Date().toISOString() });
-  save();
+  await db.update(booking);
 
   const result = formatBooking(booking);
   sendSms(booking, `تم تعديل حجزك رقم ${booking.reference}، الموعد الجديد: ${result.dateLabelAr}`);
@@ -178,15 +179,15 @@ router.patch('/bookings/:reference', (req, res) => {
 });
 
 // PATCH /api/bookings/NBE-84920/cancel  -> cancel the appointment
-router.patch('/bookings/:reference/cancel', (req, res) => {
-  const booking = findBooking(req, res);
+router.patch('/bookings/:reference/cancel', async (req, res) => {
+  const booking = findBooking(await db.getAll(), req, res);
   if (!booking) return;
   if (booking.status === 'cancelled') return res.status(400).json({ error: 'Booking is already cancelled' });
   if (!isUpcoming(booking)) return res.status(400).json({ error: 'Past bookings cannot be cancelled' });
 
   booking.status = 'cancelled';
   booking.updatedAt = new Date().toISOString();
-  save();
+  await db.update(booking);
 
   sendSms(booking, `تم إلغاء حجزك رقم ${booking.reference}`);
   res.json(formatBooking(booking));

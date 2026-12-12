@@ -6,7 +6,11 @@ A simple **Node.js + Express** backend for a bank branch appointment booking app
 
 A customer picks a **branch**, then a **service**, then a **date and time slot**. They enter their **personal data** and receive a **booking ticket** with a reference number and a **QR code**. They can later **view, edit, or cancel** the booking.
 
-No database is needed. Bookings are saved to `data/bookings.json`, which is created automatically.
+Where bookings are saved:
+- **Online (Vercel):** in a **PostgreSQL** database, permanently.
+- **On your PC:** in `data/bookings.json`. No database to install; the file is created automatically.
+
+The app picks by itself: if the `DATABASE_URL` environment variable is set it uses PostgreSQL, otherwise the JSON file.
 
 ---
 
@@ -52,7 +56,7 @@ src/
 ├── app.js               # the Express app: middlewares, routes, error handling
 ├── server.js            # starts the app on your PC (npm start)
 ├── config.js            # business rules: working days, hours, slot length, capacity
-├── db.js                # tiny JSON-file "database" for bookings
+├── db.js                # bookings storage: PostgreSQL (if DATABASE_URL is set) or JSON file
 ├── schedule.js          # dates & time-slot logic (availability)
 ├── swagger.js           # OpenAPI spec for the Swagger UI page
 ├── data/
@@ -78,7 +82,15 @@ requests.http            # ready-made example requests
 
 Every `git push` redeploys automatically.
 
-> On Vercel, bookings are kept in a temporary folder: they can disappear after some minutes without requests, or after a redeploy. Branches and services always stay. That's fine for a demo.
+### Database (keeps bookings permanently)
+
+1. In your Vercel project, open the **Storage** tab, then **Create Database** → **Neon (Postgres)** → **Free** plan.
+2. **Connect** it to this project. Vercel adds `DATABASE_URL` to the project for you.
+3. **Deployments** → latest one → **⋯** → **Redeploy**.
+
+The app creates the `bookings` table by itself on the first request. You can see the rows in Vercel → **Storage** → your database → **Open in Neon** → **Tables**.
+
+> Without a database, bookings on Vercel are kept in a temporary folder and disappear after some minutes without requests or after a redeploy.
 
 ---
 
@@ -176,5 +188,5 @@ Possible errors: `400` (invalid data), `409` (slot is full, or the phone number 
 ## Notes
 
 - **SMS is simulated**: messages are printed in the server console (📱 lines).
-- To reset all bookings, delete the `data/` folder.
+- To reset all bookings on your PC, delete the `data/` folder.
 - To try every endpoint quickly, open `requests.http` with the VS Code **REST Client** extension, or copy the requests into Postman.

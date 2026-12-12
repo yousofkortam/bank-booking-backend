@@ -2,6 +2,7 @@
 const os = require('os');
 const app = require('./app');
 const config = require('./config');
+const db = require('./db');
 
 // The PC's Wi-Fi / LAN addresses, e.g. ["192.168.1.15"]: a real phone uses these to reach the server
 function getLocalIps() {
@@ -19,6 +20,7 @@ app.listen(config.PORT, '0.0.0.0', () => {
   console.log(' ✅ Bank backend is running. KEEP THIS WINDOW OPEN.');
   console.log('==============================================================');
   console.log(` 📘 Swagger docs (on this PC):   http://localhost:${port}/api-docs`);
+  console.log(` 💾 Bookings saved in:           ${db.name}`);
   console.log('');
   console.log(' 📱 Base URL to put in the Flutter app:');
   console.log(`    Android emulator:            http://10.0.2.2:${port}/api`);

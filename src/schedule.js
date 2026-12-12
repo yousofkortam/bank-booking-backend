@@ -1,6 +1,6 @@
 // Everything about dates and time slots (Step 3 of the booking flow).
+// The functions here receive the list of existing bookings (loaded from the database by the routes).
 const config = require('./config');
-const { bookings } = require('./db');
 
 const DAY_NAMES_AR = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const DAY_NAMES_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -65,7 +65,7 @@ function isInsideBookingWindow(dateStr) {
 }
 
 // How many active bookings already exist for this exact slot
-function countBookings(branchId, serviceId, date, time, ignoreReference) {
+function countBookings(bookings, branchId, serviceId, date, time, ignoreReference) {
   return bookings.filter(
     (b) =>
       b.status === 'confirmed' &&
@@ -79,7 +79,7 @@ function countBookings(branchId, serviceId, date, time, ignoreReference) {
 
 // Returns the slots of one day, each one marked available or not.
 // ignoreReference: used when editing a booking so it doesn't block its own slot.
-function getSlots(branchId, serviceId, dateStr, ignoreReference) {
+function getSlots(bookings, branchId, serviceId, dateStr, ignoreReference) {
   const date = parseDate(dateStr);
   if (!date || !isWorkingDay(date) || !isInsideBookingWindow(dateStr)) return [];
 
@@ -89,7 +89,7 @@ function getSlots(branchId, serviceId, dateStr, ignoreReference) {
   const afternoon = toMinutes(config.AFTERNOON_STARTS_AT);
 
   return allSlotTimes().map((time) => {
-    const booked = countBookings(branchId, serviceId, dateStr, time, ignoreReference);
+    const booked = countBookings(bookings, branchId, serviceId, dateStr, time, ignoreReference);
     const isPast = isToday && toMinutes(time) <= nowMinutes;
     const remaining = Math.max(config.SLOT_CAPACITY - booked, 0);
     return {
@@ -101,20 +101,20 @@ function getSlots(branchId, serviceId, dateStr, ignoreReference) {
   });
 }
 
-function isSlotAvailable(branchId, serviceId, dateStr, time, ignoreReference) {
-  const slot = getSlots(branchId, serviceId, dateStr, ignoreReference).find((s) => s.time === time);
+function isSlotAvailable(bookings, branchId, serviceId, dateStr, time, ignoreReference) {
+  const slot = getSlots(bookings, branchId, serviceId, dateStr, ignoreReference).find((s) => s.time === time);
   return Boolean(slot && slot.available);
 }
 
 // The list of days shown in the date picker
-function getDates(branchId, serviceId) {
+function getDates(bookings, branchId, serviceId) {
   const days = [];
   for (let i = 0; i < config.BOOKING_WINDOW_DAYS; i++) {
     const date = new Date();
     date.setDate(date.getDate() + i);
     const dateStr = toDateString(date);
     const working = isWorkingDay(date);
-    const freeSlots = working ? getSlots(branchId, serviceId, dateStr).filter((s) => s.available).length : 0;
+    const freeSlots = working ? getSlots(bookings, branchId, serviceId, dateStr).filter((s) => s.available).length : 0;
 
     days.push({
       date: dateStr,

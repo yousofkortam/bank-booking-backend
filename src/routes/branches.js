@@ -3,6 +3,7 @@ const express = require('express');
 const { regions, branches } = require('../data/branches');
 const { services } = require('../data/services');
 const schedule = require('../schedule');
+const db = require('../db');
 
 const router = express.Router();
 
@@ -64,7 +65,7 @@ router.get('/branches/:id', (req, res) => {
 });
 
 // GET /api/branches/:id/dates?serviceId=customer-service  -> the days row
-router.get('/branches/:id/dates', (req, res) => {
+router.get('/branches/:id/dates', async (req, res) => {
   const branch = findBranch(req, res);
   if (!branch) return;
 
@@ -72,11 +73,12 @@ router.get('/branches/:id/dates', (req, res) => {
   if (!services.some((s) => s.id === serviceId)) {
     return res.status(400).json({ error: 'A valid serviceId query parameter is required' });
   }
-  res.json(schedule.getDates(branch.id, serviceId));
+  const bookings = await db.getAll();
+  res.json(schedule.getDates(bookings, branch.id, serviceId));
 });
 
 // GET /api/branches/:id/slots?serviceId=customer-service&date=2024-10-28  -> the time slots
-router.get('/branches/:id/slots', (req, res) => {
+router.get('/branches/:id/slots', async (req, res) => {
   const branch = findBranch(req, res);
   if (!branch) return;
 
@@ -88,7 +90,8 @@ router.get('/branches/:id/slots', (req, res) => {
     return res.status(400).json({ error: 'date query parameter must be in YYYY-MM-DD format' });
   }
 
-  const slots = schedule.getSlots(branch.id, serviceId, date);
+  const bookings = await db.getAll();
+  const slots = schedule.getSlots(bookings, branch.id, serviceId, date);
   res.json({
     date,
     morning: slots.filter((s) => s.period === 'morning'),
